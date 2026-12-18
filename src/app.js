@@ -1,7 +1,13 @@
 // Thư viện câu lạc bộ đọc sách. Chạy: node src/app.js <lệnh> [tham số]
 // Hợp đồng các lệnh (kết quả in ra, câu lỗi, mã thoát): docs/contract.md.
 const { readData } = require('./store');
-const { availableCopies } = require('./helpers');
+const { today } = require('./dates');
+const {
+  normalizeCode,
+  availableCopies,
+  activeLoansOfReader,
+  hasOverdueLoan,
+} = require('./helpers');
 
 const USAGE = [
   'Cách dùng:',
@@ -26,8 +32,60 @@ function handleBooks() {
   return { code: 0, lines };
 }
 
+/**
+ * Kiểm tra tham số và 6 điều kiện hợp lệ theo đúng thứ tự ưu tiên của lệnh borrow.
+ * @param {string[]} args
+ * @param {Array} books
+ * @param {Array} readers
+ * @param {Array} loans
+ * @param {string} refDate
+ * @returns {{ error: string } | { book: object, reader: object }}
+ */
+function validateBorrow(args, books, readers, loans, refDate) {
+  const rawBook = String(args[0] || '').trim();
+  const rawReader = String(args[1] || '').trim();
+  if (!rawBook || !rawReader) {
+    return { error: 'Cách dùng: node src/app.js borrow <mã sách> <mã bạn đọc>' };
+  }
+  const book = books.find(b => b.code === normalizeCode(rawBook));
+  if (!book) {
+    return { error: `Không có sách ${rawBook}` };
+  }
+  const reader = readers.find(r => r.code === normalizeCode(rawReader));
+  if (!reader) {
+    return { error: `Không có bạn đọc ${rawReader}` };
+  }
+  if (hasOverdueLoan(reader.code, loans, refDate)) {
+    return { error: `${reader.code} có sách quá hạn, cần trả trước khi mượn` };
+  }
+  if (activeLoansOfReader(reader.code, loans).length >= 3) {
+    return { error: `${reader.code} đang mượn 3 cuốn, không mượn thêm được` };
+  }
+  if (availableCopies(book, loans) <= 0) {
+    return { error: `Sách ${book.code} đã hết bản` };
+  }
+  return { book, reader };
+}
+
+/**
+ * Xử lý lệnh borrow (ở bước này chỉ kiểm tra điều kiện lỗi).
+ * @param {string[]} args
+ * @returns {{ code: number, lines?: string[], errors?: string[] }}
+ */
+function handleBorrow(args) {
+  const books = readData('books');
+  const readers = readData('readers');
+  const loans = readData('loans');
+  const checked = validateBorrow(args, books, readers, loans, today());
+  if (checked.error) {
+    return { code: 1, errors: [checked.error] };
+  }
+  return { code: 0, lines: [] };
+}
+
 const COMMANDS = {
   books: handleBooks,
+  borrow: handleBorrow,
 };
 
 // Chạy một lệnh. params: mảng chữ sau "node src/app.js", ví dụ ['borrow', 'S03', 'BD05'].
