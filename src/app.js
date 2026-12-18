@@ -4,6 +4,7 @@ const { readData, writeData } = require('./store');
 const { today, addDays, daysBetween, formatDate } = require('./dates');
 const {
   normalizeCode,
+  stripAccents,
   availableCopies,
   activeLoansOfReader,
   hasOverdueLoan,
@@ -147,11 +148,39 @@ function handleOverdue() {
   return { code: 0, lines };
 }
 
+/**
+ * Tìm sách theo tên hoặc tác giả không dấu, không phân biệt hoa thường.
+ * @param {string[]} args
+ * @returns {{ code: number, lines?: string[], errors?: string[] }}
+ */
+function handleSearch(args) {
+  const rawQuery = args.join(' ').trim();
+  const query = stripAccents(rawQuery);
+  if (!query) {
+    return { code: 1, errors: ['Cách dùng: node src/app.js search <từ khóa>'] };
+  }
+  const books = readData('books');
+  const loans = readData('loans');
+  const matched = books.filter(book =>
+    stripAccents(book.name).includes(query) || stripAccents(book.author).includes(query)
+  );
+  if (!matched.length) {
+    return { code: 0, lines: [`Không tìm thấy sách phù hợp với "${rawQuery}"`] };
+  }
+  const lines = matched.map(book => {
+    const avail = availableCopies(book, loans);
+    const status = avail > 0 ? `còn ${avail}/${book.copies}` : `hết (0/${book.copies})`;
+    return `${book.code} | ${book.name} | ${book.author} | ${status}`;
+  });
+  return { code: 0, lines };
+}
+
 const COMMANDS = {
   books: handleBooks,
   borrow: handleBorrow,
   return: handleReturn,
   overdue: handleOverdue,
+  search: handleSearch,
 };
 
 // Chạy một lệnh. params: mảng chữ sau "node src/app.js", ví dụ ['borrow', 'S03', 'BD05'].

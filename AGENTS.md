@@ -5,6 +5,7 @@
 - `npm test`: chạy bộ test hợp đồng (`test/contract.test.js`, 18 ca).
 - `node scripts/try.js books`: chạy thử lệnh trên bản sao dữ liệu (`TODAY=2026-12-18`, không đổi `data/`).
 - `node scripts/try.js overdue`: kiểm tra các phiếu quá hạn trên bản sao dữ liệu.
+- `node scripts/try.js search mang`: tìm sách không dấu theo tên hoặc tác giả.
 - `node scripts/try.js borrow <mã sách> <mã bạn đọc>` | `return <mã phiếu>`: thử mượn hoặc trả sách trên bản sao.
 - `node src/app.js <lệnh> [tham số]`: điểm vào chính của chương trình CLI.
 
