@@ -1,12 +1,13 @@
 // Thư viện câu lạc bộ đọc sách. Chạy: node src/app.js <lệnh> [tham số]
 // Hợp đồng các lệnh (kết quả in ra, câu lỗi, mã thoát): docs/contract.md.
-const { readData } = require('./store');
-const { today } = require('./dates');
+const { readData, writeData } = require('./store');
+const { today, addDays, formatDate } = require('./dates');
 const {
   normalizeCode,
   availableCopies,
   activeLoansOfReader,
   hasOverdueLoan,
+  nextLoanCode,
 } = require('./helpers');
 
 const USAGE = [
@@ -68,7 +69,7 @@ function validateBorrow(args, books, readers, loans, refDate) {
 }
 
 /**
- * Xử lý lệnh borrow (ở bước này chỉ kiểm tra điều kiện lỗi).
+ * Xử lý lệnh borrow: kiểm tra hợp lệ, tạo phiếu mới và ghi dữ liệu.
  * @param {string[]} args
  * @returns {{ code: number, lines?: string[], errors?: string[] }}
  */
@@ -76,11 +77,26 @@ function handleBorrow(args) {
   const books = readData('books');
   const readers = readData('readers');
   const loans = readData('loans');
-  const checked = validateBorrow(args, books, readers, loans, today());
+  const borrowDate = today();
+  const checked = validateBorrow(args, books, readers, loans, borrowDate);
   if (checked.error) {
     return { code: 1, errors: [checked.error] };
   }
-  return { code: 0, lines: [] };
+  const code = nextLoanCode(loans);
+  const dueDate = addDays(borrowDate, 14);
+  loans.push({
+    code,
+    book: checked.book.code,
+    reader: checked.reader.code,
+    borrow_date: borrowDate,
+    due_date: dueDate,
+    return_date: null,
+  });
+  writeData('loans', loans);
+  return {
+    code: 0,
+    lines: [`Đã tạo phiếu ${code}: ${checked.book.code} cho ${checked.reader.code}, hạn trả ${formatDate(dueDate)}`],
+  };
 }
 
 const COMMANDS = {
