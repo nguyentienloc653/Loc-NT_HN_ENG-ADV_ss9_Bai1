@@ -128,10 +128,30 @@ function handleReturn(args) {
   };
 }
 
+/**
+ * Liệt kê các phiếu chưa trả đã quá hạn, sắp xếp hạn sớm trước rồi theo mã phiếu.
+ * @returns {{ code: number, lines: string[] }}
+ */
+function handleOverdue() {
+  const refDate = today();
+  const overdueLoans = readData('loans')
+    .filter(l => l.return_date === null && l.due_date < refDate)
+    .sort((a, b) => a.due_date.localeCompare(b.due_date) || a.code.localeCompare(b.code));
+  if (!overdueLoans.length) {
+    return { code: 0, lines: ['Không có phiếu quá hạn'] };
+  }
+  const lines = overdueLoans.map(l => {
+    const lateDays = daysBetween(l.due_date, refDate);
+    return `${l.code} | ${l.book} | ${l.reader} | hạn ${formatDate(l.due_date)} | trễ ${lateDays} ngày`;
+  });
+  return { code: 0, lines };
+}
+
 const COMMANDS = {
   books: handleBooks,
   borrow: handleBorrow,
   return: handleReturn,
+  overdue: handleOverdue,
 };
 
 // Chạy một lệnh. params: mảng chữ sau "node src/app.js", ví dụ ['borrow', 'S03', 'BD05'].
